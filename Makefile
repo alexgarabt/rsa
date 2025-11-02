@@ -39,11 +39,11 @@ endif
 
 all: $(NAME)
 
-$(BUILD)/%.o: $(SRC_DIR)/%.c | dirs
+$(BUILD)/%.o: dirs $(SRC_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(NAME): $(OBJS) | dirs
+$(NAME): format lint dirs $(OBJS)
 	@mkdir -p $(BIN_DIR)
 	$(CC) $(CFLAGS) -Iinclude -Isrc $(LDFLAGS) -o $(BIN_DIR)/$@ $(OBJS)
 	@echo "Built $(BIN_DIR)/$(NAME)"

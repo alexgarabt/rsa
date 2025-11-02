@@ -24,36 +24,119 @@ enum {
 bigint_t *bn_new(void);             /* Allocate empty BigInt (value 0) */
 bigint_t *bn_new_size(size_t bits); /* Allocate BigInt able to represent 'bits' bits */
 void bn_free(bigint_t *b);          /* Zeroize and free */
-int bn_zeroize(bigint_t *a);        /* write zeros into allocated limbs */
 int bn_wipe_free(bigint_t *a);      /* Zeroize then free (alias of bn_free that returns status) */
 
-/*
- * Copy/Assign
- * - dst: must be allocated
+/**
+ * Brief Copies the value of a big integer.
+ *
+ * Copies the value from `src` into `dst`.
+ * The caller is responsible for ensuring `dst` is a valid,
+ * initialized big integer.
+ *
+ * @param[in]  (src) The source big integer to copy from.
+ * @param[out] (dst) The destination big integer to copy to.
+ * @return
+ *   - `BN_OK` on success.
+ *   - `BN_ERR_INVALID` if `src` or `dst` is NULL.
+ *   - `BN_ERR_OOM` if memory reallocation fails.
  */
 int bn_copy(const bigint_t *src, bigint_t *dst);
 
-/*
- * Normalize
- * drop leading zero limbs (keeps value canonical)
+/**
+ * Compares two big integers.
+ *
+ * This function compares `a` and `b` and stores the result in `*result`.
+ *
+ * @param[in]  a       The first operand
+ * @param[in]  b       The second operand
+ * @param[out] result  Pointer to an integer where the result is stored:
+ *                     - `*result = -1` if a < b
+ *                     - `*result =  0` if a == b
+ *                     - `*result =  1` if a > b
+ * @return
+ *   - `BN_OK` on successful comparison.
+ *   - `BN_ERR_INVALID` if `a`, `b`, or `result` is NULL.
  */
-int bn_normalize(bigint_t *a);
+int bn_cmp(const bigint_t *a, const bigint_t *b, int *result);
 
-/* Comparison*/
-int bn_cmp(const bigint_t *a, const bigint_t *b); /* -1 if a<b, 0 if equal, +1 if a>b */
-int bn_is_zero(const bigint_t *a);                /*  1 if zero, 0 otherwise */
+/* Wrappers `bn_cmp`, 1 true or 0 false */
 
-/* Wrappers */
-static inline int bn_lt(const bigint_t *a, const bigint_t *b) { return bn_cmp(a, b) < 0; }
-static inline int bn_lte(const bigint_t *a, const bigint_t *b) { return bn_cmp(a, b) <= 0; }
-static inline int bn_gt(const bigint_t *a, const bigint_t *b) { return bn_cmp(a, b) > 0; }
-static inline int bn_gte(const bigint_t *a, const bigint_t *b) { return bn_cmp(a, b) >= 0; }
+static inline int bn_lt(const bigint_t *a, const bigint_t *b) {
+    int result = 0;
+    if (bn_cmp(a, b, &result) == BN_OK) return result < 0;
+    return 0;
+}
+static inline int bn_lte(const bigint_t *a, const bigint_t *b) {
+    int result = 0;
+    if (bn_cmp(a, b, &result) == BN_OK) return result <= 0;
+    return 0;
+}
+static inline int bn_gt(const bigint_t *a, const bigint_t *b) {
+    int result = 0;
+    if (bn_cmp(a, b, &result) == BN_OK) return result > 0;
+    return 0;
+}
+static inline int bn_gte(const bigint_t *a, const bigint_t *b) {
+    int result = 0;
+    if (bn_cmp(a, b, &result) == BN_OK) return result >= 0;
+    return 0;
+}
+static inline int bn_eq(const bigint_t *a, const bigint_t *b) {
+    int result = 0;
+    if (bn_cmp(a, b, &result) == BN_OK) return result == 0;
+    return 0;
+}
+static inline int bn_neq(const bigint_t *a, const bigint_t *b) {
+    int result = 0;
+    if (bn_cmp(a, b, &result) == BN_OK) return result != 0;
+    return 0;
+}
 
-/*
- * Basic arithmetic
- * Caller provide *dst (allocated)
+/**
+ * Checks if a big integer is equal to zero.
+ *
+ * @param[in]  a       The big integer to check.
+ * @param[out] result  Pointer to an integer where the result is stored:
+ *                     - `*result = 1` if a is zero.
+ *                     - `*result = 0` if a is not zero.
+ * @return
+ *   - `BN_OK` on success.
+ *   - `BN_ERR_INVALID` if `a` or `result` is NULL.
+ */
+int bn_is_zero(const bigint_t *a, int *result); /*  1 if zero, 0 otherwise */
+
+/**
+ * Adds two big integers (dst = a + b).
+ * The final result stored in 'dst' is always normalized.
+ *
+ * @warning This function is not alias-safe. The `dst` pointer must not be the
+ *          same as the `a` or `b` pointers. For example, calling
+ *          `bn_add(a, b, a)` will lead to undefined behavior.
+ *
+ * @param[in]  a   The first operand.
+ * @param[in]  b   The second operand.
+ * @param[out] dst The big integer to store the result.
+ * @return
+ *   - `BN_OK` on success.
+ *   - `BN_ERR_INVALID` if any of the input pointers are NULL.
+ *   - `BN_ERR_OOM` if memory allocation for the result fails.
  */
 int bn_add(const bigint_t *a, const bigint_t *b, bigint_t *dst);
+
+/**
+ * Subtracts one big integer from another (dst = a - b).
+ *
+ * @warning This function is not alias-safe. The `dst` pointer must not be the
+ *          same as the `a` or `b` pointers.
+ *
+ * @param[in]  a   The first operand (minuend).
+ * @param[in]  b   The second operand (subtrahend).
+ * @param[out] dst The big integer to store the result.
+ * @return
+ *   - `BN_OK` on success.
+ *   - `BN_ERR_INVALID` if any of the inputs are NULL.
+ *   - Or any other error code propagated from underlying functions.
+ */
 int bn_sub(const bigint_t *a, const bigint_t *b, bigint_t *dst);
 int bn_mul(const bigint_t *a, const bigint_t *b, bigint_t *dst);
 
